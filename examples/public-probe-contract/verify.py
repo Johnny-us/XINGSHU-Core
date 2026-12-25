@@ -11,13 +11,13 @@ receipt={'request_id':nonce,'scope_digest':'1'*64,'endpoint':m.ENDPOINT,'prompt_
 read={'thread':{'id':m.ENDPOINT,'status':{'type':'idle'}},'turns':[{'id':uid,'status':'completed','startedAt':111,'completedAt':113,'items':[{'type':'userMessage','id':uid,'content':[{'type':'text','text':prompt}]},{'type':'agentMessage','id':aid,'text':event['expected_reply']}]}]}
 checks=[]
 receipt.update(begin_monotonic=110,dispatch_checked_monotonic=111)
-def reject(name,fn):
+def reject(name,fn,reason=None):
  try:fn()
- except (ValueError,KeyError,TypeError):checks.append({'check':name,'pass':True})
+ except (ValueError,KeyError,TypeError) as err:checks.append({'check':name,'pass':reason is None or str(err)==reason})
  else:checks.append({'check':name,'pass':False})
 def verify(r=read,rec=receipt,b=baseline):return m.ProbeReadback(event,b,rec).delivery(r,114)
-def changed(name,change,target='read'):
- r,rec,b=copy.deepcopy(read),copy.deepcopy(receipt),copy.deepcopy(baseline);change({'read':r,'receipt':rec,'baseline':b}[target]);reject(name,lambda:verify(r,rec,b))
+def changed(name,change,target='read',reason=None):
+ r,rec,b=copy.deepcopy(read),copy.deepcopy(receipt),copy.deepcopy(baseline);change({'read':r,'receipt':rec,'baseline':b}[target]);reject(name,lambda:verify(r,rec,b),reason)
 changed('wrong_send_request',lambda x:x.update(request_id=uid),'receipt')
 changed('wrong_send_result_endpoint',lambda x:x['raw_result']['content'][0].update(text=json.dumps({'threadId':'other'})),'receipt')
 changed('tool_error_denied',lambda x:x['raw_result'].update(isError=True),'receipt')
@@ -34,6 +34,18 @@ changed('wrong_nonce',lambda x:x['turns'][0]['items'][1].update(text='XINGSHU_CO
 changed('extra_text',lambda x:x['turns'][0]['items'][1].update(text=event['expected_reply']+' extra'))
 changed('wrong_role',lambda x:x['turns'][0]['items'][1].update(type='userMessage'))
 changed('user_echo',lambda x:x['turns'][0]['items'][1].update(id=uid))
+changed('case_only_echo',lambda x:x['turns'][0]['items'][1].update(id=uid.upper()),reason='OLD_OR_ECHO_MESSAGE_ID')
+changed('case_only_prior_turn',lambda x:x['prior_ids'].append(uid.upper()),'baseline','OLD_OR_UNFINISHED_TURN')
+changed('case_only_prior_reply',lambda x:x['prior_ids'].append(aid.upper()),'baseline','OLD_OR_ECHO_MESSAGE_ID')
+changed('invalid_prior_id_list',lambda x:x.update(prior_ids=uid),'baseline','INVALID_BASELINE_IDS')
+changed('reply_text_remains_exact',lambda x:x['turns'][0]['items'][1].update(text=event['expected_reply'].lower()),reason='REPLY_NOT_EXACT')
+# Give the turn a distinct ID so the user-message check must run independently.
+distinct=copy.deepcopy(read)
+distinct['turns'][0]['id']='51c2f142-f476-49db-8625-8c16932ed997'
+reject('case_only_prior_user',lambda:verify(distinct,b=dict(baseline,prior_ids=[uid.upper()])),'OLD_OR_ECHO_MESSAGE_ID')
+matching=copy.deepcopy(receipt)
+matching['raw_result']['content'][0]['text']=json.dumps({'threadId':m.ENDPOINT,'messageId':uid.upper()})
+checks.append({'check':'case_only_sent_id_matches','pass':verify(rec=matching)['agent_message_id']==aid})
 changed('different_user_request',lambda x:x['turns'][0]['items'][0]['content'][0].update(text='other'))
 changed('provided_message_id_mismatch',lambda x:x['raw_result']['content'][0].update(text=json.dumps({'threadId':m.ENDPOINT,'messageId':aid})),'receipt')
 s=m.ProbeReadback(event,baseline,receipt);s.stop();reject('stop_matching_late_reply',lambda:s.delivery(read,114))
@@ -47,6 +59,9 @@ old=baseline['prior_ids'][0];oldagent='e5cd9ab4-be61-434c-b50c-b6963add6a82';b=c
 stale={'thread':{'id':m.ENDPOINT,'status':{'type':'idle'}},'turns':[{'id':old,'status':'completed','startedAt':80,'completedAt':90,'items':[{'id':old,'type':'userMessage'},{'id':oldagent,'type':'agentMessage'}]}]}
 req={'action':'readback','event':event,'baseline':b,'receipt':rec,'raw_read':{'isError':False,'content':[{'type':'text','text':json.dumps(stale)}]}}
 checks.append({'check':'known_baseline_idle_is_wait_not_delivery','pass':m.bridge(req)=={'state':'WAIT','reason':'KNOWN_BASELINE_VIEW'}})
+mixed=copy.deepcopy(req)
+mixed['baseline']['prior_ids']=[value.upper() for value in b['prior_ids']]
+checks.append({'check':'case_only_baseline_still_waits','pass':m.bridge(mixed)=={'state':'WAIT','reason':'KNOWN_BASELINE_VIEW'}})
 swapped=copy.deepcopy(req);r=json.loads(swapped['raw_read']['content'][0]['text']);r['turns'][0]['items'][0]['id']=oldagent;r['turns'][0]['items'][1]['id']=old;swapped['raw_read']['content'][0]['text']=json.dumps(r)
 reject('stale_swapped_user_agent_ids',lambda:m.bridge(swapped))
 expired=copy.deepcopy(req);expired['receipt'].update(begin_monotonic=mono-178,dispatch_checked_monotonic=mono-177)

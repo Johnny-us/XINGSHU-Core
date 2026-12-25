@@ -10,8 +10,17 @@ APP_NAME='星枢本地运行器（假资料示例）.app'
 strict_json=json.loads
 
 BUILD=None
+def require(condition, reason):
+    # These checks must run even when Python strips assert statements.
+    if not condition:
+        raise RuntimeError(reason)
+
+def record_check(cases, name, condition):
+    require(condition, name)
+    cases.append(name)
+
 def owned_remove(p):
-    assert p.parent==BUILD and p.name==APP_NAME and not p.is_symlink()
+    require(p.parent==BUILD and p.name==APP_NAME and not p.is_symlink(), 'UNSAFE_APP_PATH')
     if p.exists():shutil.rmtree(p)
 
 def run(args,timeout=25,expected=0):
@@ -21,15 +30,16 @@ def run(args,timeout=25,expected=0):
     except subprocess.TimeoutExpired:
         import signal
         os.killpg(p.pid,signal.SIGKILL);out,err=p.communicate();raise RuntimeError('OWNED_PROCESS_TIMEOUT')
-    assert len(out)<=131072 and len(err)<=131072,'OUTPUT_LIMIT'
-    assert p.returncode==expected,{'argv':[str(x) for x in args],'exit':p.returncode,'stderr':err.decode('utf-8','replace')[:2500],'stdout':out.decode('utf-8','replace')[:1200]}
+    require(len(out)<=131072 and len(err)<=131072, 'OUTPUT_LIMIT')
+    if p.returncode != expected:
+        raise RuntimeError({'argv':[str(x) for x in args],'exit':p.returncode,'stderr':err.decode('utf-8','replace')[:2500],'stdout':out.decode('utf-8','replace')[:1200]})
     try:os.killpg(p.pid,0)
     except ProcessLookupError:pass
     else:raise RuntimeError('OWNED_PROCESS_GROUP_STILL_PRESENT')
     return out,err,{'pid':p.pid,'returncode':p.returncode,'reaped':True,'process_group_absent':True}
 
 def main():
-    assert not BUILD.is_symlink()
+    require(not BUILD.is_symlink(), 'UNSAFE_BUILD_PATH')
     BUILD.mkdir(exist_ok=True)
     app=BUILD/APP_NAME
     if app.exists():owned_remove(app)
@@ -43,13 +53,12 @@ def main():
     canary=checks/'outside-canary.txt';canary.write_text('synthetic outside read canary; no personal information\n')
     outside_write=checks/'outside-write.txt'
     if outside_write.exists():
-        assert outside_write.is_file() and outside_write.stat().st_size==0
+        require(outside_write.is_file() and outside_write.stat().st_size==0, 'UNEXPECTED_OUTSIDE_WRITE')
         outside_write.unlink()
     listener=socket.socket();listener.bind(('127.0.0.1',0));listener.listen(1)
     run_id=uuid.uuid4().hex;processes=[];cases=[];observations=[]
     def check(name,condition):
-        assert condition,name
-        cases.append(name)
+        record_check(cases, name, condition)
     try:
         contents=app/'Contents';resources=contents/'Resources';macos=contents/'MacOS'
         resources.mkdir(parents=True);macos.mkdir()
@@ -59,8 +68,13 @@ def main():
         ent=BUILD/'entitlements.plist';ent.write_bytes(plistlib.dumps({'com.apple.security.app-sandbox':True}))
         binary=macos/'XINGSHULocalRunner'
         sdk_raw,_,sdk_process=run(['/usr/bin/xcrun','--show-sdk-path']);processes.append({'kind':'native-sdk-location',**sdk_process})
-        sdk=Path(sdk_raw.decode().strip());assert sdk.is_dir()
-        out,err,pr=run(['/Library/Developer/CommandLineTools/usr/bin/clang','-isysroot',sdk,'-fobjc-arc','-Wall','-Wextra','-Werror=return-type','-arch',platform.machine(),'-mmacosx-version-min=14.0','-framework','Cocoa',ROOT/'src/main.m','-o',binary],timeout=45)
+        sdk=Path(sdk_raw.decode().strip())
+        require(sdk.is_absolute() and sdk.is_dir(), 'INVALID_SDK_PATH')
+        out,err,pr=run([
+            'xcrun','clang','-isysroot',sdk,'-fobjc-arc','-Wall','-Wextra','-Werror=return-type',
+            '-DXS_SYNTHETIC_FAULT_TESTS=1','-arch',platform.machine(),'-mmacosx-version-min=14.0',
+            '-framework','Cocoa',ROOT/'src/main.m','-o',binary,
+        ],timeout=45)
         processes.append({'kind':'compile',**pr});(BUILD/'compiler.txt').write_bytes(err)
         _,_,pr=run(['/usr/bin/codesign','--force','--sign','-','--entitlements',ent,app]);processes.append({'kind':'sign-own-app',**pr})
         _,_,pr=run(['/usr/bin/codesign','--verify','--strict',app]);processes.append({'kind':'verify-own-signature',**pr})
@@ -69,11 +83,13 @@ def main():
             processes.append({'kind':'native-test','arguments':list(args),**pr})
             lines=[strict_json(line) for line in raw.splitlines() if line]
             obj=lines[-1]
-            assert type(obj) is dict
-            assert all(x.get('event')=='FIXTURE_DISCLOSURE' and x.get('synthetic_only') is True and x.get('source_id')=='synthetic:fixture-v1' for x in lines[:-1])
+            require(type(obj) is dict, 'INVALID_NATIVE_RESULT')
+            require(all(x.get('event')=='FIXTURE_DISCLOSURE' and x.get('synthetic_only') is True and x.get('source_id')=='synthetic:fixture-v1' for x in lines[:-1]), 'INVALID_DISCLOSURE')
             observations.append({'arguments':list(args),'raw_stdout_utf8':raw.decode('utf-8'),'stdout_sha256':hashlib.sha256(raw).hexdigest(),**pr})
-            if obj.get('code')=='STATUS':assert obj['handoff']['artifact_type']=='TEST_EVIDENCE'
-            if obj.get('code')=='SYNTHETIC_SCENARIO_RESULT':assert obj['status']['handoff']['artifact_type']=='TEST_EVIDENCE'
+            if obj.get('code')=='STATUS':
+                require(obj['handoff']['artifact_type']=='TEST_EVIDENCE', 'INVALID_STATUS_HANDOFF')
+            if obj.get('code')=='SYNTHETIC_SCENARIO_RESULT':
+                require(obj['status']['handoff']['artifact_type']=='TEST_EVIDENCE', 'INVALID_SCENARIO_HANDOFF')
             obj['_observed_disclosures']=lines[:-1]
             return obj
         probe=call('--sandbox-probe')
@@ -108,6 +124,18 @@ def main():
         check('unspent_permission_not_restored',reopen['events'][0]['task_progress']=='awaiting_resume' and reopen['events'][0]['usable_in_this_process'] is False and reopen['events'][1]['code']=='READ_DENIED')
         crashed=call('--scenario','crash',expected=23);after_crash=call('--scenario','after-reopen')
         check('abnormal_exit_does_not_restore_authority',after_crash['events'][0]['usable_in_this_process'] is False and after_crash['events'][1]['code']=='READ_DENIED')
+        fault=call('--scenario','grant-sync-failure')
+        events=fault['events']
+        codes_after_fault=[event['code'] for event in events]
+        check('grant_directory_sync_failure_after_rename',
+              codes_after_fault[:2]==['STATE_DIRECTORY_SYNC_FAILED','STATUS'] and
+              events[1]['authority_status']=='active' and events[1]['usable_in_this_process'] is False)
+        check('failed_grant_denies_read_and_retry',
+              codes_after_fault[2:5]==['READ_DENIED','TEST_GRANT_UNCONFIRMED_REVOKE_FIRST','READ_DENIED'])
+        check('explicit_revoke_and_new_grant_allow_one_read',
+              codes_after_fault[5:]==['REVOKED','TEST_ONLY_GRANTED_ONCE','FIXTURE_READ_OK','READ_DENIED'] and
+              len(fault['_observed_disclosures'])==1 and
+              fault['status']['reads']==events[1]['reads']+1 and fault['status']['usable_in_this_process'] is False)
         inspect=call('--inspect');state=Path(inspect['state_path'])
         check('state_is_new_sandbox_container',str(state).startswith(str(Path.home()/'Library'/'Containers'/BUNDLE_ID/'Data')+'/') and state.parent.name==run_id)
         raw=state.read_bytes();state.write_bytes(raw+b'\n')

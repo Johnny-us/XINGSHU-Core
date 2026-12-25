@@ -30,6 +30,9 @@ static void PrintJSON(id value) { NSData *d=Encode(value);if(!d || fwrite(d.byte
 @property(copy) NSString *session;
 @property(copy) NSString *token;
 @property BOOL started;
+#ifdef XS_SYNTHETIC_FAULT_TESTS
+@property BOOL failNextDirectorySync;
+#endif
 @property(strong) NSArray *stateKeys;
 @property(strong) dispatch_semaphore_t reservationBarrier;
 @property(strong) dispatch_semaphore_t publicationBarrier;
@@ -75,6 +78,16 @@ static void PrintJSON(id value) { NSData *d=Encode(value);if(!d || fwrite(d.byte
     if(!ExactKeys(e,@[@"digest",@"state"]) || ![Encode(e) isEqualToData:raw] || ![e[@"digest"] isEqual:Hash(Encode(e[@"state"]))]) Fail(@"STATE_INTEGRITY_FAILURE");
     [self check:e[@"state"]]; return e[@"state"];
 }
+- (int)syncStateDirectory:(int)dir {
+#ifdef XS_SYNTHETIC_FAULT_TESTS
+    if (self.failNextDirectorySync) {
+        self.failNextDirectorySync=NO;
+        errno=EIO;
+        return -1;
+    }
+#endif
+    return fsync(dir);
+}
 - (void)save:(NSMutableDictionary *)s directory:(int)dir {
     s[@"generation"]=@([s[@"generation"] unsignedLongLongValue]+1); [self check:s];
     NSData *raw=Encode(@{@"digest":Hash(Encode(s)),@"state":s}); if(!raw)Fail(@"STATE_ENCODING_FAILED");
@@ -84,7 +97,7 @@ static void PrintJSON(id value) { NSData *d=Encode(value);if(!d || fwrite(d.byte
     while(left) {ssize_t n=write(fd,ptr,left);if(n<=0){ok=NO;break;}ptr+=n;left-=(size_t)n;}
     if(fsync(fd)!=0)ok=NO; close(fd);
     if(!ok || renameat(dir,tmp.UTF8String,dir,"state.json")!=0) {unlinkat(dir,tmp.UTF8String,0);Fail(@"STATE_COMMIT_FAILED");}
-    if(fsync(dir)!=0)Fail(@"STATE_DIRECTORY_SYNC_FAILED");
+    if([self syncStateDirectory:dir]!=0)Fail(@"STATE_DIRECTORY_SYNC_FAILED");
 }
 - (id)transaction:(id(^)(NSMutableDictionary *,int))block {
     int dir=open(self.root.fileSystemRepresentation,O_RDONLY|O_DIRECTORY|O_NOFOLLOW); if(dir<0)Fail(@"STATE_ROOT_DENIED");
@@ -113,8 +126,21 @@ static void PrintJSON(id value) { NSData *d=Encode(value);if(!d || fwrite(d.byte
     if(!isfinite(ttl)||ttl<=0||ttl>60)Fail(@"INVALID_TEST_TTL");
     return [self transaction:^id(NSMutableDictionary *s,int dir) {
         if(![self ownsSession:s])Fail(@"NOT_RUNNING");
-        NSDictionary *old=s[@"authority"];if([@[@"active",@"reserved"] containsObject:old[@"status"]] && [old[@"expires"] doubleValue]>NSDate.date.timeIntervalSince1970)Fail(@"TEST_AUTHORITY_ALREADY_ACTIVE");
-        self.token=NSUUID.UUID.UUIDString;s[@"authority"]=[@{@"status":@"active",@"token_hash":Hash([self.token dataUsingEncoding:NSUTF8StringEncoding]),@"receiver_pid":@(getpid()),@"session":self.session,@"source":XSFixture,@"purpose":XSPurpose,@"expires":@(NSDate.date.timeIntervalSince1970+ttl),@"remaining":@1} mutableCopy]; [self save:s directory:dir];return Result(@"TEST_ONLY_GRANTED_ONCE");
+        NSDictionary *old=s[@"authority"];
+        if([@[@"active",@"reserved"] containsObject:old[@"status"]] && [old[@"expires"] doubleValue]>NSDate.date.timeIntervalSince1970) {
+            if(!self.token.length)Fail(@"TEST_GRANT_UNCONFIRMED_REVOKE_FIRST");
+            Fail(@"TEST_AUTHORITY_ALREADY_ACTIVE");
+        }
+        // A rename may succeed before directory sync fails. Only a completed
+        // save may make this process capable of using the new grant.
+        self.token=@"";
+        NSString *pendingToken=NSUUID.UUID.UUIDString;
+        s[@"authority"]=[@{@"status":@"active",@"token_hash":Hash([pendingToken dataUsingEncoding:NSUTF8StringEncoding]),
+                           @"receiver_pid":@(getpid()),@"session":self.session,@"source":XSFixture,
+                           @"purpose":XSPurpose,@"expires":@(NSDate.date.timeIntervalSince1970+ttl),@"remaining":@1} mutableCopy];
+        [self save:s directory:dir];
+        self.token=pendingToken;
+        return Result(@"TEST_ONLY_GRANTED_ONCE");
     }];
 }
 - (NSDictionary *)readFixture:(useconds_t)delay {
@@ -176,6 +202,21 @@ static NSDictionary *Scenario(XSRunner *r,NSString *name) {
         [events addObject:Attempt(^{return [r grant:60];})];[events addObject:Attempt(^{return [r revoke:NO];})];
         [events addObject:Attempt(^{return [r readFixture:0];})];[events addObject:Attempt(^{return [r revoke:YES];})];
         [events addObject:Attempt(^{return [r readFixture:0];})];
+#ifdef XS_SYNTHETIC_FAULT_TESTS
+    }else if([name isEqual:@"grant-sync-failure"]){
+        [r start];
+        r.failNextDirectorySync=YES;
+        [events addObject:Attempt(^{return [r grant:60];})];
+        [events addObject:[r status]];
+        [events addObject:Attempt(^{return [r readFixture:0];})];
+        [events addObject:Attempt(^{return [r grant:60];})];
+        [events addObject:Attempt(^{return [r readFixture:0];})];
+        [events addObject:[r revoke:NO]];
+        [events addObject:[r grant:60]];
+        [events addObject:Attempt(^{return [r readFixture:0];})];
+        [events addObject:Attempt(^{return [r readFixture:0];})];
+        [r revoke:YES];
+#endif
     }else if([name isEqual:@"concurrent"]){
         [r start];[r grant:60];dispatch_group_t g=dispatch_group_create();
         for(int i=0;i<2;i++)dispatch_group_async(g,dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{@autoreleasepool{NSDictionary *e=Attempt(^{return [r readFixture:0];});@synchronized(events){[events addObject:e];}}});
@@ -224,6 +265,10 @@ static NSDictionary *Scenario(XSRunner *r,NSString *name) {
 - (void)show:(NSDictionary *)r {
     [self refreshStatus];
     if([r[@"code"] isEqual:@"FIXTURE_READ_OK"])return;
+    if([r[@"code"] isEqual:@"TEST_GRANT_UNCONFIRMED_REVOKE_FIRST"]) {
+        self.output.string=@"上次测试许可未确认。请先撤销，再申请一次测试许可。";
+        return;
+    }
     NSDictionary *zh=@{@"READY_FOR_SYNTHETIC_TEST":@"已打开真实本地程序。点击“启动测试”开始。",@"STARTED":@"测试已启动。默认拒绝读取，尚未授予假资料许可。",@"ALREADY_STARTED":@"当前测试已启动，无需重复启动。",@"TEST_ONLY_GRANTED_ONCE":@"仅允许包内假资料读取一次，有效期60秒。",@"READ_DENIED":@"读取已被拒绝：没有当前有效的一次性测试许可。",@"NOT_RUNNING":@"请先启动测试。",@"REVOKED":@"测试许可已撤销，后续读取将被拒绝。",@"STOPPED_AND_REVOKED":@"测试已停止，许可已撤销。没有后台辅助进程。",@"OTHER_SESSION_ACTIVE_OR_UNKNOWN":@"另一个测试窗口仍在运行，或状态未能确认。本窗口未接管。",@"TEST_AUTHORITY_ALREADY_ACTIVE":@"当前一次性测试许可仍有效，未重复签发。"};
     NSString *text=zh[r[@"code"]]?:[NSString stringWithFormat:@"操作结果：%@",r[@"code"]];
     self.output.string=text;
