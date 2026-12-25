@@ -1,10 +1,10 @@
 # 本地运行器开发示例
 
-本批次只增加两个独立的 `experimental / synthetic-only`（实验性／仅合成数据）示例，不改变 Core 的版本、默认开关、治理效力或激活状态。
+本批次只增加两个独立的 `experimental / synthetic-only`（实验性／仅合成测试数据）示例，不改变 Core 的版本、默认开关、治理效力或激活状态。
 
 | 示例 | 提供的内容 | 不包含的能力 |
 |---|---|---|
-| [macOS 假资料运行器](../examples/macos-local-runner/README.md) | 中文 AppKit 源码、固定假资料、本机编译及合成生命周期验证 | 正式本人授权、真实AI、个人知识库、安装及升级 |
+| [macOS 测试资料运行器](../examples/macos-local-runner/README.md) | 中文 AppKit 源码、固定测试资料、本机编译及合成生命周期验证 | 正式本人授权、真实AI、个人知识库、安装及升级 |
 | [公开口令校验](../examples/public-probe-contract/README.md) | 请求／回复一致性、超时／停止／重复及准确旧视图等待的标准库参考实现 | 账号、网络、宿主消息发送、受信回执签发或真实资料权限 |
 
 平台专用演示位于 `examples/`，不放进平台无关的 Core 实现。现有 Core、Schema、CLI、P5、默认行为和 Personal Instance（私人实例）采用关系保持原状。

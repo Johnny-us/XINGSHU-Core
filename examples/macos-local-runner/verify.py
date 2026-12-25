@@ -6,7 +6,7 @@ SOURCE_ROOT=Path(__file__).resolve().parent
 ROOT=None
 TASK='XS-SYNTHETIC-RUNNER-EXAMPLE'
 BUNDLE_ID='org.xingshu.examples.localrunner.synthetic'
-APP_NAME='星枢本地运行器（假资料示例）.app'
+APP_NAME='星枢本地运行器（测试资料示例）.app'
 strict_json=json.loads
 
 BUILD=None
@@ -63,7 +63,7 @@ def main():
         contents=app/'Contents';resources=contents/'Resources';macos=contents/'MacOS'
         resources.mkdir(parents=True);macos.mkdir()
         fixture=(ROOT/'fixtures/fixture.md').read_bytes();(resources/'fixture.md').write_bytes(fixture)
-        plist={'CFBundleIdentifier':BUNDLE_ID,'CFBundleName':'星枢本地运行器（假资料测试版）','CFBundleDisplayName':'星枢本地运行器（假资料测试版）','CFBundleExecutable':'XINGSHULocalRunner','CFBundlePackageType':'APPL','CFBundleVersion':'1','CFBundleShortVersionString':'0.1.0','LSMinimumSystemVersion':'14.0','NSHighResolutionCapable':True,'XSTestRunID':run_id,'XSFixtureSHA256':hashlib.sha256(fixture).hexdigest(),'XSOutsideCanary':str(canary),'XSOutsideWrite':str(outside_write),'XSLoopbackPort':listener.getsockname()[1],'XSSyntheticOnly':True}
+        plist={'CFBundleIdentifier':BUNDLE_ID,'CFBundleName':'星枢本地运行器（测试资料阶段）','CFBundleDisplayName':'星枢本地运行器（测试资料阶段）','CFBundleExecutable':'XINGSHULocalRunner','CFBundlePackageType':'APPL','CFBundleVersion':'1','CFBundleShortVersionString':'0.1.0','LSMinimumSystemVersion':'14.0','NSHighResolutionCapable':True,'XSTestRunID':run_id,'XSFixtureSHA256':hashlib.sha256(fixture).hexdigest(),'XSOutsideCanary':str(canary),'XSOutsideWrite':str(outside_write),'XSLoopbackPort':listener.getsockname()[1],'XSSyntheticOnly':True}
         (contents/'Info.plist').write_bytes(plistlib.dumps(plist))
         ent=BUILD/'entitlements.plist';ent.write_bytes(plistlib.dumps({'com.apple.security.app-sandbox':True}))
         binary=macos/'XINGSHULocalRunner'
