@@ -247,20 +247,20 @@ static NSDictionary *Scenario(XSRunner *r,NSString *name) {
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
     (void)n;self.runner=[XSRunner new];__weak XSApp *weakSelf=self;self.runner.disclosureSink=^(NSDictionary *payload){XSApp *target=weakSelf;if(!target)Fail(@"RECEIVER_CLOSED");[target presentDisclosure:payload];};
     self.window=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,760,520) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
-    self.window.title=@"星枢本地运行器（假资料测试版）";[self.window center];NSView *v=self.window.contentView;
+    self.window.title=@"星枢本地运行器（测试资料阶段）";[self.window center];NSView *v=self.window.contentView;
     NSTextField *title=[NSTextField labelWithString:@"星枢 · 本地运行器"];title.frame=NSMakeRect(28,464,700,32);title.font=[NSFont boldSystemFontOfSize:25];[v addSubview:title];
-    NSTextField *note=[NSTextField wrappingLabelWithString:@"仅使用包内假资料，验证启动、读取、接续、停止和撤销。\n真实 AI、个人主库 / P5、OpenWiki：均未连接。不会申请真实资料访问权限。"];
+    NSTextField *note=[NSTextField wrappingLabelWithString:@"仅使用包内测试资料（均为合成测试数据），验证启动、读取、接续、停止和撤销。\n真实 AI、个人主库 / P5、OpenWiki：均未连接。不会申请真实资料访问权限。"];
     note.frame=NSMakeRect(28,394,700,58);note.font=[NSFont systemFontOfSize:14];[v addSubview:note];
     self.statusLabel=[NSTextField wrappingLabelWithString:@"当前窗口未启动任务"];self.statusLabel.frame=NSMakeRect(28,350,700,40);self.statusLabel.font=[NSFont boldSystemFontOfSize:14];[v addSubview:self.statusLabel];
-    NSArray *names=@[@"启动测试",@"允许假资料一次",@"读取假资料",@"撤销许可",@"停止"];
+    NSArray *names=@[@"启动测试",@"允许测试资料一次",@"读取测试资料",@"撤销许可",@"停止"];
     for(NSUInteger i=0;i<names.count;i++){NSButton *b=[NSButton buttonWithTitle:names[i] target:self action:@selector(click:)];b.tag=(NSInteger)i;b.frame=NSMakeRect(25+i*143,307,137,34);[v addSubview:b];}
     NSScrollView *scroll=[[NSScrollView alloc]initWithFrame:NSMakeRect(28,28,704,260)];scroll.hasVerticalScroller=YES;self.output=[[NSTextView alloc]initWithFrame:scroll.bounds];self.output.editable=NO;self.output.font=[NSFont systemFontOfSize:14];scroll.documentView=self.output;[v addSubview:scroll];
     [self show:Result(@"READY_FOR_SYNTHETIC_TEST")];self.refreshTimer=[NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(refreshStatus) userInfo:nil repeats:YES];[self.window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
 }
 - (void)refreshStatus {
     NSDictionary *s=Attempt(^{return [self.runner status];});BOOL running=[s[@"running_in_this_process"] boolValue];
-    NSDictionary *phases=@{@"idle":@"尚未开始",@"started":@"已开始",@"read_complete":@"已完成一次假资料读取",@"awaiting_resume":@"等待接续"};
-    self.statusLabel.stringValue=[NSString stringWithFormat:@"%@  |  假资料许可：%@\n上次任务进度：%@  |  后台辅助进程：0",running?@"当前窗口：已启动":@"当前窗口：未启动 / 已停止",[s[@"usable_in_this_process"] boolValue]?@"可读一次（60秒内）":@"不可读",phases[s[@"task_progress"]]?:@"状态无法确认"];
+    NSDictionary *phases=@{@"idle":@"尚未开始",@"started":@"已开始",@"read_complete":@"已完成一次测试资料读取",@"awaiting_resume":@"等待接续"};
+    self.statusLabel.stringValue=[NSString stringWithFormat:@"%@  |  测试资料许可：%@\n上次任务进度：%@  |  后台辅助进程：0",running?@"当前窗口：已启动":@"当前窗口：未启动 / 已停止",[s[@"usable_in_this_process"] boolValue]?@"可读一次（60秒内）":@"不可读",phases[s[@"task_progress"]]?:@"状态无法确认"];
 }
 - (void)show:(NSDictionary *)r {
     [self refreshStatus];
@@ -269,15 +269,15 @@ static NSDictionary *Scenario(XSRunner *r,NSString *name) {
         self.output.string=@"上次测试许可未确认。请先撤销，再申请一次测试许可。";
         return;
     }
-    NSDictionary *zh=@{@"READY_FOR_SYNTHETIC_TEST":@"已打开真实本地程序。点击“启动测试”开始。",@"STARTED":@"测试已启动。默认拒绝读取，尚未授予假资料许可。",@"ALREADY_STARTED":@"当前测试已启动，无需重复启动。",@"TEST_ONLY_GRANTED_ONCE":@"仅允许包内假资料读取一次，有效期60秒。",@"READ_DENIED":@"读取已被拒绝：没有当前有效的一次性测试许可。",@"NOT_RUNNING":@"请先启动测试。",@"REVOKED":@"测试许可已撤销，后续读取将被拒绝。",@"STOPPED_AND_REVOKED":@"测试已停止，许可已撤销。没有后台辅助进程。",@"OTHER_SESSION_ACTIVE_OR_UNKNOWN":@"另一个测试窗口仍在运行，或状态未能确认。本窗口未接管。",@"TEST_AUTHORITY_ALREADY_ACTIVE":@"当前一次性测试许可仍有效，未重复签发。"};
+    NSDictionary *zh=@{@"READY_FOR_SYNTHETIC_TEST":@"已打开真实本地程序。点击“启动测试”开始。",@"STARTED":@"测试已启动。默认拒绝读取，尚未授予测试资料许可。",@"ALREADY_STARTED":@"当前测试已启动，无需重复启动。",@"TEST_ONLY_GRANTED_ONCE":@"仅允许包内测试资料读取一次，有效期60秒。",@"READ_DENIED":@"读取已被拒绝：没有当前有效的一次性测试许可。",@"NOT_RUNNING":@"请先启动测试。",@"REVOKED":@"测试许可已撤销，后续读取将被拒绝。",@"STOPPED_AND_REVOKED":@"测试已停止，许可已撤销。没有后台辅助进程。",@"OTHER_SESSION_ACTIVE_OR_UNKNOWN":@"另一个测试窗口仍在运行，或状态未能确认。本窗口未接管。",@"TEST_AUTHORITY_ALREADY_ACTIVE":@"当前一次性测试许可仍有效，未重复签发。"};
     NSString *text=zh[r[@"code"]]?:[NSString stringWithFormat:@"操作结果：%@",r[@"code"]];
     self.output.string=text;
 }
 - (void)presentDisclosure:(NSDictionary *)r {
-    self.output.string=[NSString stringWithFormat:@"读取成功（仅假资料）\n\n%@\n出处：%@\n版本校验：%@\n\n本次许可已消费，再次读取将被拒绝。",r[@"content"],r[@"citation"],r[@"sha256"]];
+    self.output.string=[NSString stringWithFormat:@"读取成功（仅测试资料）\n\n%@\n出处：%@\n版本校验：%@\n\n本次许可已消费，再次读取将被拒绝。",r[@"content"],r[@"citation"],r[@"sha256"]];
 }
 - (void)click:(NSButton *)b {
-    if(b.tag==1){NSAlert *a=[NSAlert new];a.messageText=@"允许读取一次包内假资料？";a.informativeText=@"对象：fixture.md（不含个人知识）\n用途：验证测试包流程\n范围：最多一次读取，60秒有效\n这是测试许可，不是授权读取你的真实资料。";[a addButtonWithTitle:@"允许本次测试"];[a addButtonWithTitle:@"取消"];if([a runModal]!=NSAlertFirstButtonReturn){[self refreshStatus];self.output.string=@"已取消本次许可请求，没有签发新许可。现有测试许可状态见上方。";return;}}
+    if(b.tag==1){NSAlert *a=[NSAlert new];a.messageText=@"允许读取一次包内测试资料？";a.informativeText=@"对象：fixture.md（仅含合成测试数据，不含个人知识）\n用途：验证测试包流程\n范围：最多一次读取，60秒有效\n这是测试许可，不是授权读取你的真实资料。";[a addButtonWithTitle:@"允许本次测试"];[a addButtonWithTitle:@"取消"];if([a runModal]!=NSAlertFirstButtonReturn){[self refreshStatus];self.output.string=@"已取消本次许可请求，没有签发新许可。现有测试许可状态见上方。";return;}}
     NSDictionary *r=Attempt(^{switch(b.tag){case 0:return [self.runner start];case 1:return [self.runner grant:60];case 2:return [self.runner readFixture:0];case 3:return [self.runner revoke:NO];default:return [self.runner revoke:YES];}});[self show:r];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app {(void)app;return YES;}
