@@ -2,6 +2,20 @@
 
 XINGSHU Core 是 XINGSHU 2.0 的 Open Source Core（开源核心），用于承载平台无关、实例无关且可公开复用的治理原则、稳定契约与基础结构。
 
+## XINGSHU Core 1.0.0 正式版 · Mac 本地版
+
+[**下载 Apple 芯片 Mac 安装包**](https://github.com/Johnny-us/XINGSHU-Core/releases/download/v1.0.0/XINGSHU-Core-1.0.0-mac-arm64.zip)　·　[**中文开箱手册**](local-kit/docs/使用说明.md)　·　[发行说明](https://github.com/Johnny-us/XINGSHU-Core/releases/tag/v1.0.0)　·　[校验值](https://github.com/Johnny-us/XINGSHU-Core/releases/download/v1.0.0/SHA256SUMS.txt)　·　[源码与构建](local-kit/BUILD.md)
+
+让助手记住你确认的习惯，在下一次对话中读出并使用。记录放在你选的本地文件夹。你可以查版本、撤回一条记录，也可以撤销助手的访问许可。
+
+1. **先核对来源。** 按手册第 1 节对照压缩包的 SHA-256（文件校验值）。本包未做 Apple 开发者身份签名和公证。遇到系统拦截请停下，保留系统保护。
+2. **先用虚构资料试跑。** 完整解压，打开「使用说明.html」。双击「一键演示.command」可离线试用。日常管理请打开「启动星枢.command」。
+3. **接入 Codex。** 在能执行本机命令的 Codex 中打开整个解压文件夹，说「我要接入星枢」。确认位置和许可后再保存。另开空白会话，核对是否能读出刚保存的内容。用过星枢请先找回原来的资料夹。
+
+本版只在 Apple 芯片 Mac 上实测了 Codex 命令行。ChatGPT 本机接入与新电脑首次安装仍待验证。入口会提醒助手复查可见且获准的内容，写后另读并逐项告知。没有后台监听，助手也可能漏掉提醒。助手服务可能处理对话和工具结果。
+
+1.0.0 是本地版的发行版本。下方的 Python 验证器、协作组件与换窗技能各有版本。下载不会改变公共规则的候选状态，也不会自动更新已有私人实例。
+
 ## 项目简介
 
 XINGSHU 致力于建立一套以用户主权、最小权限、隐私保护、可验证运行和长期可迁移性为基础的 AI Governance（人工智能治理）框架。Core 关注能够服务不同 System Owner（系统所有者）的公共能力，不绑定特定个人、设备、账号、路径或私人项目。
@@ -25,7 +39,7 @@ XINGSHU 致力于建立一套以用户主权、最小权限、隐私保护、可
 
 详细边界参见 [CORE_PERSONAL_BOUNDARY.md](CORE_PERSONAL_BOUNDARY.md)。
 
-## 当前阶段
+## 验证器与公共规则的当前阶段
 
 本分支包含 XINGSHU-Core v0.4 Runnable Core / Validator CLI Candidate（可运行核心 / 验证器命令行候选）。它在完整保留 v0.2 State Separation（状态分离）、Evidence Lifecycle（证据生命周期）、Evidence-Proportional Adoption Policy Candidate（证据比例采用策略候选）与 Pre-Execution Assessment Contract（执行前评估契约），以及 v0.3 Knowledge / Memory（知识 / 记忆）候选能力的基础上，新增只读运行时验证层：
 
@@ -63,9 +77,13 @@ Registry（注册表）只帮助定位来源，不存放正文，不产生权限
 
 ## Quick Start（快速开始）
 
+**首次使用 1.0.0 本地版**请从[中文开箱手册](local-kit/docs/使用说明.md)开始。下面介绍其他独立组件和手工建立私人实例的路径。
+
 主动协作组件 v0.1.0 已完成限定范围的源码、安装与前台真实闭环验收：由 Codex 主持送审，Web GPT 复核，再由 Codex 从原入口读取结果。安装入口见 [Collaboration Install（对话协作安装）](docs/COLLABORATION_INSTALL.md)，具体范围见 [Collaboration Scope（协作范围）](docs/COLLABORATION_SCOPE.md)。每台机器仍需检查客户端工具、登录和自己的两端绑定；自动换窗与普通 Web 直接调用 Codex 尚未完成，下载不使私人实例自动采用。
 
 只想安装换窗接续技能，可使用独立的 [`xingshu-switch-chat` 技能包](docs/SWITCH_CHAT_SKILL_INSTALL.md)，无须安装整套 Core。支持从 GitHub 选定技能路径安装或下载单独 ZIP；本包是主动流程预发布，实际双端建窗取决于宿主工具，完整双端真实验收尚未完成。
+
+如果要手工建立私人实例，请依次完成以下步骤。
 
 1. 阅读 [Getting Started（开始使用）](docs/GETTING_STARTED.md)；
 2. 选择明确的 Core 版本并确认其治理状态；

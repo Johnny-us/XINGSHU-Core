@@ -1,0 +1,11 @@
+XINGSHU Core · 1.0.0 · Mac 本地版
+本工具包含并适配 XINGSHU-Core 公开候选中的部分材料，依照所附 Apache License 2.0 提供。
+公开来源 https://github.com/Johnny-us/XINGSHU-Core/tree/7ca77df519f8a8ec4385f447083868e3e650aa54
+提交 7ca77df519f8a8ec4385f447083868e3e650aa54
+源码树 48cb87e7d71bce47aa4b00ecceb907f836b6cc0f
+
+原样保留的上游材料包括 LICENSE、CORE_PERSONAL_BOUNDARY.md、Global 下的公共治理总纲和知识生命周期、docs 下的开始使用与私人实例模型，以及 templates 下的通用入口、根标识、记忆和知识模板。
+本地程序新增了开箱指引、权限入口、文字记录、撤回和备份恢复等功能。生成私人入口时按所选工具版本调整模板，公共治理仍为候选。原有完整公开核心与命令行工具可在上述来源核对。
+本地程序使用 Go 工具链与标准库，随附 GO-LICENSE.txt。
+本版完整源码位于 https://github.com/Johnny-us/XINGSHU-Core/tree/v1.0.0/local-kit
+产品发行不改变公共规则的候选状态，也不会自动更新已有私人实例。
