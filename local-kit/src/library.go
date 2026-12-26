@@ -176,6 +176,11 @@ func channelAt(base, cwd string, args []string, r io.Reader) out {
 	require(ix > 0, "ENTRY", "需要已登记的工作文件夹。")
 	client := folder[:ix]
 	op := args[0]
+	changed := op == "put" || op == "undo"
+	var progress recordProgress
+	if changed {
+		defer progress.classify()
+	}
 	value := ""
 	if op == "put" {
 		value = readBody(r)
@@ -230,7 +235,6 @@ func channelAt(base, cwd string, args []string, r io.Reader) out {
 	default:
 		deny("DENIED", "助手工作入口不能管理授权、备份、恢复或安装。")
 	}
-	changed := op == "put" || op == "undo"
 	if changed {
 		exact(args, 6)
 		require(args[3] == "--at" && args[5] == "--confirm", "CONSENT", "需要确认本条内容、原版本和目标。")
@@ -316,6 +320,7 @@ func channelAt(base, cwd string, args []string, r io.Reader) out {
 	v.writeChecked(bookPath(kind), payload, 0600, true, func() {
 		v.recheck()
 		require(g.active(), "EXPIRED", "写入前许可已失效，未提交。")
+		progress.replacing = true
 	})
 	defer pendingOnError()
 	verifyStoredChange(v, kind, key, c)

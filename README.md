@@ -1,4 +1,4 @@
-# XINGSHU Core（星枢开源核心）
+# XINGSHU Core（星枢公开核心）
 
 XINGSHU Core 是 XINGSHU 2.0 的 Open Source Core（开源核心），用于承载平台无关、实例无关且可公开复用的治理原则、稳定契约与基础结构。
 

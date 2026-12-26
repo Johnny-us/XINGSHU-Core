@@ -39,6 +39,19 @@ func recordReceipt(args []string, r out) {
 	}
 }
 
+// Track the last point at which a record replacement cannot yet have
+// happened. A failure in the rename itself remains conservatively unknown.
+type recordProgress struct{ replacing bool }
+
+func (p *recordProgress) classify() {
+	if x := recover(); x != nil {
+		if e, ok := x.(failure); ok && e.Code == "IO" && !p.replacing {
+			deny("PRE_COMMIT_IO", "写入准备期间发生读写错误，记录未提交。请核对位置、可用空间、权限和原件，不要直接重试。")
+		}
+		panic(x)
+	}
+}
+
 func execute(args []string) out {
 	r := try(func() out { return command(args) })
 	if len(args) > 0 {

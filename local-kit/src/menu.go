@@ -137,7 +137,9 @@ func menuStep(choice string) out {
 		fmt.Printf("  目录  %s\n  编号  %s   助手  %s\n", p, r["id"], r["client"])
 		selected, selectedID, lastTrial = p, r["id"].(string), p
 		challengeLabel := "当前成果代号匹配"
-		if r["result_present"] == false {
+		if r["result_recorded"] == false {
+			challengeLabel = "尚无成果，代号待核"
+		} else if r["result_present"] == false {
 			challengeLabel = "撤回前成果代号匹配"
 		}
 		if r["sample_recorded"] == false && r["result_recorded"] == false {
@@ -172,7 +174,7 @@ func menuStep(choice string) out {
 		fmt.Println("  B  另开新会话后说「读 style、sample 和任务 plant。按两条习惯做浇花卡，写今天的日期和核对代号。我确认保存为成果 plant 并回读。」")
 		fmt.Println("  先用菜单 10 核对偏好和代号，再继续。")
 		fmt.Println("  C  我确认只撤回成果 plant，请核对撤回后的状态和历史。")
-		fmt.Println("  再用菜单 4 撤权。请旧会话复查，预期拒绝。菜单 10 可查本机证据。")
+		fmt.Println("  用菜单 4 撤权。请旧会话再读，另开新会话从原入口查许可。两次都应拒绝。\n  菜单 10 可查本机记录。另行核对实际命令，再解除客户端文件夹访问。")
 		return r
 	}
 	if choice == "6" {

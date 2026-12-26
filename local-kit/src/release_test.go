@@ -107,3 +107,43 @@ func TestBoundariesAndExactCode(t *testing.T) {
 		t.Fatal("unexpected generated markers")
 	}
 }
+
+func TestCommitStageAndCleanup(t *testing.T) {
+	// Reject an I/O failure just before the replacement, after staging.
+	d := openDisk(t.TempDir(), true)
+	defer d.close()
+	d.write("original", []byte("kept"), 0600, false)
+	attempt := func(replacing bool) out {
+		progress := recordProgress{}
+		r := try(func() out {
+			defer progress.classify()
+			d.writeChecked("original", []byte("new"), 0600, true, func() {
+				progress.replacing = replacing
+				deny("IO", "simulated failure")
+			})
+			return out{}
+		})
+		recordReceipt([]string{"channel", "put"}, r)
+		return r
+	}
+	early := attempt(false)
+	if early["code"] != "PRE_COMMIT_IO" || early["write_state"] != "not_submitted" {
+		t.Fatal(early)
+	}
+	uncertain := attempt(true)
+	if uncertain["code"] != "IO" || uncertain["write_state"] != "unknown" {
+		t.Fatal(uncertain)
+	}
+	if string(d.read("original")) != "kept" {
+		t.Fatal("changed during staging")
+	}
+	dir, err := d.root.Open(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	files, err := dir.Readdirnames(-1)
+	if err != nil || len(files) != 1 || files[0] != "original" {
+		t.Fatal(files, err)
+	}
+}
